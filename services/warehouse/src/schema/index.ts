@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm'
-import { integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { date, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 /// The warehouse's data, top to bottom:
 ///
@@ -9,6 +9,14 @@ import { integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-
 ///   pack      a physical box of a position; the position leaves the warehouse
 ///             when every one of its packs has been closed (scanned or
 ///             photographed)
+///
+///   supply    «Постачання за 24.11.2026» — goods arriving from the factory,
+///             checked line by line on «Прийом товару»
+///   supply item  a line of a supply: name (+ colour, number), how many are
+///             expected and how many the storekeeper has marked as arrived
+///
+/// One supply at a time may be «прив'язане» to the issue: «Позиція з нового»
+/// then records how much of a position leaves straight from that supply.
 ///
 /// Timestamps are `timestamptz`; an absent one means «has not happened yet».
 
@@ -57,6 +65,11 @@ export const positions = pgTable('positions', {
     .references(() => invoiceParts.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   quantity: integer('quantity').notNull(),
+  /// How many of `quantity` come from the new supply rather than the shelf:
+  /// 0…quantity. Set by «Позиція з нового» or the quantity cell.
+  newQuantity: integer('new_quantity').notNull().default(0),
+  /// The supply `newQuantity` was taken from — the one linked at the time.
+  supplyId: uuid('supply_id').references(() => supplies.id, { onDelete: 'set null' }),
   sort: integer('sort').notNull().default(0),
 })
 
@@ -83,6 +96,35 @@ export const packs = pgTable(
   },
   (table) => ({ perPosition: unique().on(table.positionId, table.number) }),
 )
+
+export const supplies = pgTable('supplies', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /// «Дата постачання товару»: the day the goods are due at the warehouse.
+  arrivesOn: date('arrives_on', { mode: 'string' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid('created_by').references(() => users.id),
+  /// «Прийнята»: the check is over.
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  /// Set on the one supply linked to the issue; null on every other.
+  linkedAt: timestamp('linked_at', { withTimezone: true }),
+})
+
+export const supplyItems = pgTable('supply_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  supplyId: uuid('supply_id')
+    .notNull()
+    .references(() => supplies.id, { onDelete: 'cascade' }),
+  /// Name, colour and number are kept apart so each can be filtered on; only
+  /// the name is always there.
+  name: text('name').notNull(),
+  color: text('color'),
+  number: text('number'),
+  /// How many the supply should bring.
+  quantity: integer('quantity').notNull(),
+  /// How many the storekeeper has marked as arrived; may exceed `quantity`.
+  received: integer('received').notNull().default(0),
+  sort: integer('sort').notNull().default(0),
+})
 
 export const invoicesRelations = relations(invoices, ({ many }) => ({ parts: many(invoiceParts) }))
 

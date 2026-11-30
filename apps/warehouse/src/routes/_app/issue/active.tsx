@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { invoicesQuery, useInvoiceTransition } from '@/api/queries'
 import type { InvoiceSummary } from '@/api/types'
-import { IssueTabs } from '@/app/issue-tabs'
+import { IssueHeader } from '@/app/issue-header'
 import { ListState } from '@/app/list-state'
 import { errorText } from '@/domain/errors'
 import { formatDateTime, t } from '@/i18n'
@@ -11,7 +11,7 @@ import { Button, buttonClass } from '@/ui/button'
 import { InlineBanner } from '@/ui/inline-banner'
 import { ConfirmDialog } from '@/ui/overlays'
 import { PackProgressBar } from '@/ui/pack-squares'
-import { Card, Page, PageHeader } from '@/ui/page'
+import { Card, Page } from '@/ui/page'
 import { StatusChip } from '@/ui/status-chip'
 
 export const Route = createFileRoute('/_app/issue/active')({
@@ -28,8 +28,7 @@ function Active() {
 
   return (
     <Page>
-      <PageHeader title={t.issue.title} />
-      <IssueTabs />
+      <IssueHeader />
       <ListState query={invoices} emptyMessage={t.issue.emptyActive}>
         {(rows) => (
           <ul className="flex flex-col gap-4">

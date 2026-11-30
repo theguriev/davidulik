@@ -16,6 +16,9 @@ export type ErrorCode =
   | 'barcode_other_invoice'
   | 'pack_unknown'
   | 'pack_already_closed'
+  | 'supply_accepted'
+  | 'no_linked_supply'
+  | 'quantity_too_large'
 
 export const fail = (
   statusCode: number,

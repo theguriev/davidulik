@@ -14,12 +14,13 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppClientsRouteImport } from './routes/_app/clients'
 import { Route as AppFactoryRouteImport } from './routes/_app/factory'
-import { Route as AppReceivingRouteImport } from './routes/_app/receiving'
 import { Route as AppIssueIndexRouteImport } from './routes/_app/issue/index'
 import { Route as AppIssueInvoiceIdRouteImport } from './routes/_app/issue/$invoiceId'
 import { Route as AppIssueActiveRouteImport } from './routes/_app/issue/active'
 import { Route as AppIssueDoneRouteImport } from './routes/_app/issue/done'
 import { Route as AppIssueWaitingRouteImport } from './routes/_app/issue/waiting'
+import { Route as AppReceivingIndexRouteImport } from './routes/_app/receiving/index'
+import { Route as AppReceivingSupplyIdRouteImport } from './routes/_app/receiving/$supplyId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -43,11 +44,6 @@ const AppClientsRoute = AppClientsRouteImport.update({
 const AppFactoryRoute = AppFactoryRouteImport.update({
   id: '/factory',
   path: '/factory',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReceivingRoute = AppReceivingRouteImport.update({
-  id: '/receiving',
-  path: '/receiving',
   getParentRoute: () => AppRoute,
 } as any)
 const AppIssueIndexRoute = AppIssueIndexRouteImport.update({
@@ -75,30 +71,42 @@ const AppIssueWaitingRoute = AppIssueWaitingRouteImport.update({
   path: '/issue/waiting',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReceivingIndexRoute = AppReceivingIndexRouteImport.update({
+  id: '/receiving/',
+  path: '/receiving/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReceivingSupplyIdRoute = AppReceivingSupplyIdRouteImport.update({
+  id: '/receiving/$supplyId',
+  path: '/receiving/$supplyId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
   '/clients': typeof AppClientsRoute
   '/factory': typeof AppFactoryRoute
-  '/receiving': typeof AppReceivingRoute
   '/issue/$invoiceId': typeof AppIssueInvoiceIdRoute
   '/issue/active': typeof AppIssueActiveRoute
   '/issue/done': typeof AppIssueDoneRoute
   '/issue/waiting': typeof AppIssueWaitingRoute
+  '/receiving/$supplyId': typeof AppReceivingSupplyIdRoute
   '/issue/': typeof AppIssueIndexRoute
+  '/receiving/': typeof AppReceivingIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/clients': typeof AppClientsRoute
   '/factory': typeof AppFactoryRoute
-  '/receiving': typeof AppReceivingRoute
   '/': typeof AppIndexRoute
   '/issue/$invoiceId': typeof AppIssueInvoiceIdRoute
   '/issue/active': typeof AppIssueActiveRoute
   '/issue/done': typeof AppIssueDoneRoute
   '/issue/waiting': typeof AppIssueWaitingRoute
+  '/receiving/$supplyId': typeof AppReceivingSupplyIdRoute
   '/issue': typeof AppIssueIndexRoute
+  '/receiving': typeof AppReceivingIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -106,13 +114,14 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_app/clients': typeof AppClientsRoute
   '/_app/factory': typeof AppFactoryRoute
-  '/_app/receiving': typeof AppReceivingRoute
   '/_app/': typeof AppIndexRoute
   '/_app/issue/$invoiceId': typeof AppIssueInvoiceIdRoute
   '/_app/issue/active': typeof AppIssueActiveRoute
   '/_app/issue/done': typeof AppIssueDoneRoute
   '/_app/issue/waiting': typeof AppIssueWaitingRoute
+  '/_app/receiving/$supplyId': typeof AppReceivingSupplyIdRoute
   '/_app/issue/': typeof AppIssueIndexRoute
+  '/_app/receiving/': typeof AppReceivingIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,37 +130,40 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/clients'
     | '/factory'
-    | '/receiving'
     | '/issue/$invoiceId'
     | '/issue/active'
     | '/issue/done'
     | '/issue/waiting'
+    | '/receiving/$supplyId'
     | '/issue/'
+    | '/receiving/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
     | '/clients'
     | '/factory'
-    | '/receiving'
     | '/'
     | '/issue/$invoiceId'
     | '/issue/active'
     | '/issue/done'
     | '/issue/waiting'
+    | '/receiving/$supplyId'
     | '/issue'
+    | '/receiving'
   id:
     | '__root__'
     | '/_app'
     | '/sign-in'
     | '/_app/clients'
     | '/_app/factory'
-    | '/_app/receiving'
     | '/_app/'
     | '/_app/issue/$invoiceId'
     | '/_app/issue/active'
     | '/_app/issue/done'
     | '/_app/issue/waiting'
+    | '/_app/receiving/$supplyId'
     | '/_app/issue/'
+    | '/_app/receiving/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,13 +208,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFactoryRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/receiving': {
-      id: '/_app/receiving'
-      path: '/receiving'
-      fullPath: '/receiving'
-      preLoaderRoute: typeof AppReceivingRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/issue/': {
       id: '/_app/issue/'
       path: '/issue'
@@ -238,31 +243,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIssueWaitingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/receiving/': {
+      id: '/_app/receiving/'
+      path: '/receiving'
+      fullPath: '/receiving/'
+      preLoaderRoute: typeof AppReceivingIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/receiving/$supplyId': {
+      id: '/_app/receiving/$supplyId'
+      path: '/receiving/$supplyId'
+      fullPath: '/receiving/$supplyId'
+      preLoaderRoute: typeof AppReceivingSupplyIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppClientsRoute: typeof AppClientsRoute
   AppFactoryRoute: typeof AppFactoryRoute
-  AppReceivingRoute: typeof AppReceivingRoute
   AppIndexRoute: typeof AppIndexRoute
   AppIssueInvoiceIdRoute: typeof AppIssueInvoiceIdRoute
   AppIssueActiveRoute: typeof AppIssueActiveRoute
   AppIssueDoneRoute: typeof AppIssueDoneRoute
   AppIssueWaitingRoute: typeof AppIssueWaitingRoute
+  AppReceivingSupplyIdRoute: typeof AppReceivingSupplyIdRoute
   AppIssueIndexRoute: typeof AppIssueIndexRoute
+  AppReceivingIndexRoute: typeof AppReceivingIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppClientsRoute: AppClientsRoute,
   AppFactoryRoute: AppFactoryRoute,
-  AppReceivingRoute: AppReceivingRoute,
   AppIndexRoute: AppIndexRoute,
   AppIssueInvoiceIdRoute: AppIssueInvoiceIdRoute,
   AppIssueActiveRoute: AppIssueActiveRoute,
   AppIssueDoneRoute: AppIssueDoneRoute,
   AppIssueWaitingRoute: AppIssueWaitingRoute,
+  AppReceivingSupplyIdRoute: AppReceivingSupplyIdRoute,
   AppIssueIndexRoute: AppIssueIndexRoute,
+  AppReceivingIndexRoute: AppReceivingIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

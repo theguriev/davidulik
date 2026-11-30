@@ -1,7 +1,17 @@
 import bcrypt from 'bcryptjs'
 import { sql } from 'drizzle-orm'
-import { invoiceParts, invoices, packs, positions, users, type InvoiceStatus } from '../src/schema'
+import {
+  invoiceParts,
+  invoices,
+  packs,
+  positions,
+  supplies,
+  supplyItems,
+  users,
+  type InvoiceStatus,
+} from '../src/schema'
 import { db } from '../src/utils/db'
+import { warehouseToday } from '../src/utils/supply-state'
 
 /// Demo data for a local stand: one storekeeper and a few invoices in every
 /// state. Wipes the tables first — never point it at a real base.
@@ -97,10 +107,60 @@ const INVOICES: readonly SeedInvoice[] = [
   },
 ]
 
+type SeedSupplyItem = Readonly<{
+  name: string
+  color?: string
+  number?: string
+  quantity: number
+  received?: number
+}>
+type SeedSupply = Readonly<{
+  /// Days from today: negative is in the past.
+  inDays: number
+  accepted?: boolean
+  linked?: boolean
+  items: readonly SeedSupplyItem[]
+}>
+
+/// One supply of every status; the one arriving today is linked to the issue.
+const SUPPLIES: readonly SeedSupply[] = [
+  {
+    inDays: 3,
+    items: [
+      { name: 'Шафа-купе Комфорт', color: 'Дуб сонома', quantity: 2 },
+      { name: 'Ліжко Софія 160', color: 'Білий', number: 'SF-160', quantity: 1 },
+    ],
+  },
+  {
+    inDays: 0,
+    linked: true,
+    items: [
+      { name: 'Тумба пончик', color: 'Білий', quantity: 1 },
+      { name: 'Комод Лайт', color: 'Венге', number: 'KL-4', quantity: 2, received: 3 },
+      { name: 'Стільниця 3 м', quantity: 4, received: 1 },
+    ],
+  },
+  {
+    inDays: -6,
+    accepted: true,
+    items: [
+      { name: 'Диван Релакс', color: 'Сірий', quantity: 1, received: 1 },
+      { name: 'Крісло Релакс', color: 'Сірий', quantity: 2, received: 2 },
+    ],
+  },
+]
+
+/// «2026-11-24» shifted by whole days.
+const shiftDay = (day: string, days: number): string => {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 const run = async (): Promise<void> => {
   const database = db()
   await database.execute(
-    sql`truncate table packs, positions, invoice_parts, invoices, users restart identity cascade`,
+    sql`truncate table packs, positions, invoice_parts, invoices, supply_items, supplies, users restart identity cascade`,
   )
 
   const [user] = await database
@@ -108,6 +168,31 @@ const run = async (): Promise<void> => {
     .values({ login: LOGIN, passwordHash: await bcrypt.hash(PASSWORD, 10), name: 'Комірник' })
     .returning({ id: users.id })
   if (!user) throw new Error('user was not created')
+
+  const today = warehouseToday()
+  for (const seed of SUPPLIES) {
+    const [supply] = await database
+      .insert(supplies)
+      .values({
+        arrivesOn: shiftDay(today, seed.inDays),
+        createdBy: user.id,
+        acceptedAt: seed.accepted ? new Date() : null,
+        linkedAt: seed.linked ? new Date() : null,
+      })
+      .returning({ id: supplies.id })
+    if (!supply) throw new Error('supply was not created')
+    await database.insert(supplyItems).values(
+      seed.items.map((item, sort) => ({
+        supplyId: supply.id,
+        name: item.name,
+        color: item.color ?? null,
+        number: item.number ?? null,
+        quantity: item.quantity,
+        received: item.received ?? 0,
+        sort,
+      })),
+    )
+  }
 
   let barcodeSeq = 1
   const sample: string[] = []
@@ -173,7 +258,9 @@ const run = async (): Promise<void> => {
     }
   }
 
-  console.log(`Seeded ${INVOICES.length} invoices. Sign in: ${LOGIN} / ${PASSWORD}`)
+  console.log(
+    `Seeded ${INVOICES.length} invoices, ${SUPPLIES.length} supplies. Sign in: ${LOGIN} / ${PASSWORD}`,
+  )
   console.log('Open packs and their barcodes:')
   console.log(sample.join('\n'))
 }

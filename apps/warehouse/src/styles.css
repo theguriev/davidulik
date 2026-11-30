@@ -36,6 +36,8 @@
   --warning: #e58900;
   --danger: #b3281a;
   --on-danger: #ffffff;
+  /* Violet: marked beyond what the supply was expected to bring. */
+  --surplus: #7048e8;
 
   /* «Сервіс» is nearly flat: a soft, low-contrast lift only (VitalElevation). */
   --shadow-e2: 0 4px 16px rgb(29 30 32 / 0.06);
@@ -64,6 +66,7 @@
   --warning: #ff9f0a;
   --danger: #ff5a64;
   --on-danger: #1d1e20;
+  --surplus: #a78bfa;
 
   --shadow-e2: 0 4px 16px rgb(0 0 0 / 0.4);
   --shadow-e3: 0 16px 48px rgb(0 0 0 / 0.55);
@@ -88,6 +91,7 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
+  --color-surplus: var(--surplus);
   --color-scrim: var(--scrim);
 
   --shadow-e2: var(--shadow-e2);

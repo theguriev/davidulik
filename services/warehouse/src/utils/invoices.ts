@@ -63,6 +63,7 @@ export const loadInvoice = async (invoiceId: string) => {
           id: position.id,
           name: position.name,
           quantity: position.quantity,
+          newQuantity: position.newQuantity,
           packs: packRows
             .filter((pack) => pack.positionId === position.id)
             .map((pack) => ({

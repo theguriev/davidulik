@@ -24,6 +24,40 @@ export const photoSchema = z.object({
     .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
 })
 
+const optionalText = z
+  .string()
+  .trim()
+  .max(128)
+  .nullish()
+  .transform((value) => (value ? value : null))
+
+/// «Додати постачання»: the day it arrives and its lines.
+export const supplySchema = z.object({
+  arrivesOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'invalid date'),
+  items: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(200),
+        color: optionalText,
+        number: optionalText,
+        quantity: z.number().int().min(1).max(99_999),
+      }),
+    )
+    .min(1)
+    .max(500),
+})
+
+/// «Обрати → Вказати кількість»: how many of the line have arrived.
+export const receivedSchema = z.object({ received: z.number().int().min(0).max(99_999) })
+
+/// «Позиція з нового» / the quantity cell: how many of the position are new.
+export const newQuantitySchema = z.object({ newQuantity: z.number().int().min(0).max(99_999) })
+
+export const linkSupplySchema = z.object({ supplyId: z.string().uuid() })
+
 export const stateSchema = z.enum(['waiting', 'active', 'done'])
 
 export const parseBody = async <T extends z.ZodTypeAny>(
