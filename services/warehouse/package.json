@@ -1,0 +1,36 @@
+{
+  "name": "@david/warehouse",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "dotenv -e ../../.env -- nitro dev --host 0.0.0.0 --port 4100",
+    "build": "nitro build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "type-check": "nitro prepare && tsc --noEmit",
+    "db:generate": "dotenv -e ../../.env -- drizzle-kit generate",
+    "db:push": "dotenv -e ../../.env -- drizzle-kit push --force",
+    "db:seed": "dotenv -e ../../.env -- tsx scripts/seed.ts",
+    "db:studio": "dotenv -e ../../.env -- drizzle-kit studio"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "drizzle-orm": "^0.32.2",
+    "h3": "^1.15.0",
+    "jose": "^5.4.1",
+    "nitropack": "^2.9.7",
+    "postgres": "^3.4.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@david/config": "workspace:*",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20.0.0",
+    "dotenv-cli": "^7.4.4",
+    "drizzle-kit": "^0.23.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.2",
+    "vitest": "^2.1.9"
+  }
+}

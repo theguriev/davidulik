@@ -1,0 +1,24 @@
+# Local infrastructure: the warehouse service's Postgres. The service and the
+# web app themselves run with `pnpm dev`.
+services:
+  warehouse-db:
+    image: postgres:16-alpine
+    # One container, reached only through its published port: Docker's default
+    # bridge is enough, and no per-project network has to be allocated.
+    network_mode: bridge
+    environment:
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD:-warehouse}
+      POSTGRES_DB: warehouse
+    ports:
+      - "5544:5432"
+    volumes:
+      - warehouse-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warehouse -d warehouse"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  warehouse-db:

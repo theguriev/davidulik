@@ -1,0 +1,12 @@
+node_modules
+.output
+.nitro
+.turbo
+dist
+coverage
+.env
+.env.local
+.DS_Store
+*.log
+*.tsbuildinfo
+drizzle/

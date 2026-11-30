@@ -1,0 +1,10 @@
+{
+  "name": "@david/config",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/nitro.json": "./tsconfig/nitro.json"
+  },
+  "files": ["tsconfig"]
+}

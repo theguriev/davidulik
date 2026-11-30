@@ -1,0 +1,25 @@
+{
+  "name": "david",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "type-check": "turbo run type-check",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "infra:up": "dotenv -e .env -- docker compose up -d --wait warehouse-db",
+    "infra:down": "dotenv -e .env -- docker compose down",
+    "infra:reset": "dotenv -e .env -- docker compose down -v",
+    "db:push": "turbo run db:push",
+    "db:seed": "turbo run db:seed",
+    "stack:up": "pnpm infra:up && pnpm db:push && pnpm db:seed && pnpm dev"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^7.4.4",
+    "prettier": "^3.3.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.5.2"
+  }
+}

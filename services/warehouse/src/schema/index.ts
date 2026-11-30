@@ -1,0 +1,101 @@
+import { relations } from 'drizzle-orm'
+import { integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+
+/// The warehouse's data, top to bottom:
+///
+///   invoice   «Накладна №2345» — one client's order, issued as a whole
+///   part      «Накладна: 1 · 2 · 3» — the invoice's sheets, finished one by one
+///   position  a line of a sheet: «Тумба пончик», 1 шт
+///   pack      a physical box of a position; the position leaves the warehouse
+///             when every one of its packs has been closed (scanned or
+///             photographed)
+///
+/// Timestamps are `timestamptz`; an absent one means «has not happened yet».
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /// Stored lower-case: «Komirnyk» and «komirnyk» are one person.
+  login: text('login').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const INVOICE_STATUSES = ['waiting', 'active', 'done'] as const
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
+
+export const invoices = pgTable('invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  number: integer('number').notNull().unique(),
+  clientName: text('client_name').notNull(),
+  city: text('city').notNull(),
+  /// «Виписано» — when the invoice was written out.
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+  status: text('status', { enum: INVOICE_STATUSES }).notNull().default('waiting'),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  startedBy: uuid('started_by').references(() => users.id),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+})
+
+export const invoiceParts = pgTable(
+  'invoice_parts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (table) => ({ perInvoice: unique().on(table.invoiceId, table.number) }),
+)
+
+export const positions = pgTable('positions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  partId: uuid('part_id')
+    .notNull()
+    .references(() => invoiceParts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  quantity: integer('quantity').notNull(),
+  sort: integer('sort').notNull().default(0),
+})
+
+export const CLOSE_METHODS = ['scan', 'photo'] as const
+export type CloseMethod = (typeof CLOSE_METHODS)[number]
+
+export const packs = pgTable(
+  'packs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    positionId: uuid('position_id')
+      .notNull()
+      .references(() => positions.id, { onDelete: 'cascade' }),
+    /// The pack's number within its position: 1…N.
+    number: integer('number').notNull(),
+    /// The barcode base: one code is one physical pack.
+    barcode: text('barcode').notNull().unique(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedBy: uuid('closed_by').references(() => users.id),
+    closedVia: text('closed_via', { enum: CLOSE_METHODS }),
+    /// The proof for a pack closed without a scan: a JPEG data URL. Never
+    /// selected by the list and detail reads.
+    photo: text('photo'),
+  },
+  (table) => ({ perPosition: unique().on(table.positionId, table.number) }),
+)
+
+export const invoicesRelations = relations(invoices, ({ many }) => ({ parts: many(invoiceParts) }))
+
+export const invoicePartsRelations = relations(invoiceParts, ({ one, many }) => ({
+  invoice: one(invoices, { fields: [invoiceParts.invoiceId], references: [invoices.id] }),
+  positions: many(positions),
+}))
+
+export const positionsRelations = relations(positions, ({ one, many }) => ({
+  part: one(invoiceParts, { fields: [positions.partId], references: [invoiceParts.id] }),
+  packs: many(packs),
+}))
+
+export const packsRelations = relations(packs, ({ one }) => ({
+  position: one(positions, { fields: [packs.positionId], references: [positions.id] }),
+}))
