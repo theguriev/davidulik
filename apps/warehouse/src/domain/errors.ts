@@ -32,6 +32,14 @@ export const errorText = (error: unknown): string => {
         ? t.errors.packAlreadyClosedNamed(positionName, packNumber)
         : t.errors.packAlreadyClosed
     }
+    case 'supply_accepted':
+      return t.errors.supplyAccepted
+    case 'no_linked_supply':
+      return t.errors.noLinkedSupply
+    case 'quantity_too_large':
+      return t.errors.quantityTooLarge
+    case 'validation':
+      return t.errors.validation
     case 'not_found':
       return t.errors.notFound
     case 'session_ended':

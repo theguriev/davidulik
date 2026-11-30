@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { invoicesQuery, useInvoiceTransition } from '@/api/queries'
-import { IssueTabs } from '@/app/issue-tabs'
+import { IssueHeader } from '@/app/issue-header'
 import { ListState } from '@/app/list-state'
 import { errorText } from '@/domain/errors'
 import { formatDate, formatTime, t } from '@/i18n'
 import { Button } from '@/ui/button'
 import { InlineBanner } from '@/ui/inline-banner'
-import { Card, Page, PageHeader } from '@/ui/page'
+import { Card, Page } from '@/ui/page'
 
 export const Route = createFileRoute('/_app/issue/waiting')({
   component: Waiting,
@@ -24,8 +24,7 @@ function Waiting() {
 
   return (
     <Page>
-      <PageHeader title={t.issue.title} />
-      <IssueTabs />
+      <IssueHeader />
       {start.isError ? <InlineBanner kind="error" message={errorText(start.error)} /> : null}
       <ListState query={invoices} emptyMessage={t.issue.emptyWaiting}>
         {(rows) => (

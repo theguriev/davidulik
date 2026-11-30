@@ -1,5 +1,6 @@
 import { AlertDialog, Dialog } from 'radix-ui'
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/cn'
 import { Button } from './button'
 
 /// A modal card in the middle of the screen — «Вікно вибору». Wells and
@@ -10,18 +11,27 @@ export const Modal = ({
   onOpenChange,
   title,
   description,
+  wide = false,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description?: string | undefined
+  /// For a form with rows of fields («Додати постачання»).
+  wide?: boolean
   children: ReactNode
 }) => (
   <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=open]:animate-[fade-in_150ms_ease-out]" />
-      <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[20px] bg-surface p-6 shadow-e3 outline-none data-[state=open]:animate-[fade-in_150ms_ease-out]">
+      <Dialog.Content
+        className={cn(
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2',
+          wide ? 'max-w-[640px]' : 'max-w-[440px]',
+          ' -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[20px] bg-surface p-6 shadow-e3 outline-none data-[state=open]:animate-[fade-in_150ms_ease-out]',
+        )}
+      >
         <div className="flex flex-col gap-1">
           <Dialog.Title className="text-heading font-bold text-text">{title}</Dialog.Title>
           {description ? (

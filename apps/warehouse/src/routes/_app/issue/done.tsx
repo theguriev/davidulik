@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { invoicesQuery } from '@/api/queries'
-import { IssueTabs } from '@/app/issue-tabs'
+import { IssueHeader } from '@/app/issue-header'
 import { ListState } from '@/app/list-state'
 import { formatDate, formatTime, t } from '@/i18n'
-import { Card, Page, PageHeader } from '@/ui/page'
+import { Card, Page } from '@/ui/page'
 
 export const Route = createFileRoute('/_app/issue/done')({
   component: Done,
@@ -19,8 +19,7 @@ function Done() {
 
   return (
     <Page>
-      <PageHeader title={t.issue.title} />
-      <IssueTabs />
+      <IssueHeader />
       <ListState query={invoices} emptyMessage={t.issue.emptyDone}>
         {(rows) => (
           <Card className="overflow-hidden">

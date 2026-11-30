@@ -5,7 +5,11 @@ import type {
   InvoiceCounts,
   InvoiceStatus,
   InvoiceSummary,
+  LinkedSupply,
+  NewSupplyItem,
   PackClosed,
+  Supply,
+  SupplySummary,
   User,
 } from './types'
 
@@ -18,6 +22,10 @@ export const keys = {
   lists: ['invoices', 'list'] as const,
   list: (state: InvoiceStatus) => ['invoices', 'list', state] as const,
   invoice: (id: string) => ['invoices', 'detail', id] as const,
+  supplies: ['supplies'] as const,
+  supplyList: ['supplies', 'list'] as const,
+  supply: (id: string) => ['supplies', 'detail', id] as const,
+  linkedSupply: ['supplies', 'linked'] as const,
 }
 
 export const meQuery = () =>
@@ -97,5 +105,102 @@ export const usePhotoPack = (positionId: string) => {
     mutationFn: (input: Readonly<{ packNumber: string; photo: string }>) =>
       post<PackClosed>(`/api/positions/${positionId}/photo`, input),
     onSuccess: ({ invoice }) => applyInvoice(queryClient, invoice),
+  })
+}
+
+/// «Позиція з нового» / the quantity cell: how many of the position are new.
+export const useSetNewQuantity = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      positionId,
+      newQuantity,
+    }: Readonly<{ positionId: string; newQuantity: number }>) =>
+      post<Invoice>(`/api/positions/${positionId}/new`, { newQuantity }),
+    onSuccess: (invoice) => {
+      applyInvoice(queryClient, invoice)
+      // The supply's «видано з нового» moved too.
+      void queryClient.invalidateQueries({ queryKey: keys.supplies })
+    },
+  })
+}
+
+// ── Прийом товару ──────────────────────────────────────────────────────────
+
+export const suppliesQuery = () =>
+  queryOptions({
+    queryKey: keys.supplyList,
+    queryFn: async () =>
+      (await api.request<{ supplies: SupplySummary[] }>('/api/supplies')).supplies,
+  })
+
+export const supplyQuery = (id: string) =>
+  queryOptions({
+    queryKey: keys.supply(id),
+    queryFn: () => api.request<Supply>(`/api/supplies/${id}`),
+  })
+
+export const linkedSupplyQuery = () =>
+  queryOptions({
+    queryKey: keys.linkedSupply,
+    queryFn: async () => (await api.request<{ supply: LinkedSupply }>('/api/issue/supply')).supply,
+  })
+
+const applySupply = (queryClient: QueryClient, supply: Supply): void => {
+  queryClient.setQueryData(keys.supply(supply.id), supply)
+  void queryClient.invalidateQueries({ queryKey: keys.supplyList })
+}
+
+/// «Додати постачання».
+export const useCreateSupply = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: Readonly<{ arrivesOn: string; items: readonly NewSupplyItem[] }>) =>
+      post<Supply>('/api/supplies', input),
+    onSuccess: (supply) => applySupply(queryClient, supply),
+  })
+}
+
+/// «Відмітити 1 позицію».
+export const useMarkSupplyItem = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (itemId: string) => post<Supply>(`/api/supply-items/${itemId}/mark`),
+    onSuccess: (supply) => applySupply(queryClient, supply),
+  })
+}
+
+/// «Обрати → Вказати кількість» / «Зняти 1 відмітку».
+export const useSetReceived = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, received }: Readonly<{ itemId: string; received: number }>) =>
+      post<Supply>(`/api/supply-items/${itemId}/received`, { received }),
+    onSuccess: (supply) => applySupply(queryClient, supply),
+  })
+}
+
+/// «Завершити прийом».
+export const useAcceptSupply = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (supplyId: string) => post<Supply>(`/api/supplies/${supplyId}/accept`),
+    onSuccess: (supply) => applySupply(queryClient, supply),
+  })
+}
+
+/// «Прив'язати постачання» (an id) / «Відв'язати постачання» (null).
+export const useLinkSupply = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (supplyId: string | null) =>
+      (supplyId
+        ? await post<{ supply: LinkedSupply }>('/api/issue/supply', { supplyId })
+        : await api.request<{ supply: LinkedSupply }>('/api/issue/supply', { method: 'DELETE' })
+      ).supply,
+    onSuccess: (supply) => {
+      queryClient.setQueryData(keys.linkedSupply, supply)
+      void queryClient.invalidateQueries({ queryKey: keys.supplies })
+    },
   })
 }

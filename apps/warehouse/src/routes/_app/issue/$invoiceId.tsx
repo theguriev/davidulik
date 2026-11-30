@@ -1,9 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, Link2 } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import { invoiceQuery, useFinishParts, useInvoiceTransition } from '@/api/queries'
+import {
+  invoiceQuery,
+  linkedSupplyQuery,
+  useFinishParts,
+  useInvoiceTransition,
+  useSetNewQuantity,
+} from '@/api/queries'
 import type { Invoice, InvoicePart, Position } from '@/api/types'
+import { NewQuantityDialog } from '@/app/new-quantity-dialog'
 import { PackDialog } from '@/app/pack-dialog'
 import { errorText } from '@/domain/errors'
 import {
@@ -14,6 +21,7 @@ import {
   visibleParts,
   type PartFilter,
 } from '@/domain/invoices'
+import { formatDay, stockSplit } from '@/domain/supplies'
 import { formatDateTime, t } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { Button } from '@/ui/button'
@@ -31,7 +39,9 @@ export const Route = createFileRoute('/_app/issue/$invoiceId')({
 /// Скрін 3.21 / 3.31 — one invoice: who it is for, its parts, and the
 /// positions with a square per pack. While it is being issued, a position's
 /// row opens «Вікно вибору» and the bar at the bottom finishes a part, then
-/// the whole issue. Once issued, the same screen is a read-only record.
+/// the whole issue. «Позиція з нового» and the quantity cell record how much
+/// of a position comes from the linked supply. Once issued, the same screen
+/// is a read-only record.
 function InvoiceScreen() {
   const { invoiceId } = Route.useParams()
   const invoice = useQuery(invoiceQuery(invoiceId))
@@ -68,17 +78,23 @@ const BackLink = ({ to }: { to: string }) => (
   </Link>
 )
 
-const COLUMNS = 'sm:grid-cols-[minmax(0,1fr)_72px_168px_168px]'
+/// Дія · Назва позиції · Кількість · Пачки для комплекту · Дія
+const COLUMNS = 'sm:grid-cols-[152px_minmax(0,1fr)_minmax(64px,auto)_minmax(0,152px)_152px]'
 
 function InvoiceView({ invoice }: { invoice: Invoice }) {
   const partsLabelId = useId()
   const [filter, setFilter] = useState<PartFilter>('all')
   // The id, not the object: the dialog reads the live position off the query.
   const [closingId, setClosingId] = useState<string | null>(null)
+  const [splittingId, setSplittingId] = useState<string | null>(null)
+  const linked = useQuery(linkedSupplyQuery())
+  const setNew = useSetNewQuantity()
 
   const parts = visibleParts(invoice, filter)
   const positions = parts.flatMap((part) => part.positions)
-  const closing = invoicePositions(invoice).find((position) => position.id === closingId) ?? null
+  const all = invoicePositions(invoice)
+  const closing = all.find((position) => position.id === closingId) ?? null
+  const splitting = all.find((position) => position.id === splittingId) ?? null
   const active = invoice.status === 'active'
 
   return (
@@ -91,7 +107,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         />
 
         <Card>
-          <dl className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
+          <dl className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-[minmax(0,1.4fr)_repeat(auto-fit,minmax(128px,1fr))]">
             <Fact label={t.issue.clientFull}>{invoice.clientName}</Fact>
             <Fact label={t.issue.city}>{invoice.city}</Fact>
             <Fact label={t.issue.issuedAt}>{formatDateTime(invoice.issuedAt)}</Fact>
@@ -99,6 +115,20 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
               <Fact label={t.issue.finishedAt}>{formatDateTime(invoice.finishedAt)}</Fact>
             ) : invoice.startedAt ? (
               <Fact label={t.issue.startedAt}>{formatDateTime(invoice.startedAt)}</Fact>
+            ) : null}
+            {active ? (
+              <Fact label={t.invoice.linkedSupply}>
+                {linked.data ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Link2 aria-hidden="true" className="size-4 text-success" />
+                    {formatDay(linked.data.arrivesOn)}
+                  </span>
+                ) : linked.isPending ? (
+                  '…'
+                ) : (
+                  <span className="text-muted">{t.issue.noLinkedSupply}</span>
+                )}
+              </Fact>
             ) : null}
           </dl>
         </Card>
@@ -118,15 +148,17 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         ) : null}
 
         <Card className="overflow-hidden">
+          {setNew.isError ? (
+            <InlineBanner kind="error" message={errorText(setNew.error)} className="m-3" />
+          ) : null}
           <div
             className={`hidden h-10 items-center gap-4 px-5 text-caption text-muted sm:grid ${COLUMNS}`}
           >
+            <span>{invoice.status === 'done' ? t.invoice.issued : t.invoice.action}</span>
             <span>{t.invoice.positionName}</span>
-            <span className="text-right">{t.invoice.quantity}</span>
+            <span>{t.invoice.quantity}</span>
             <span>{t.invoice.packs}</span>
-            <span className="text-right">
-              {invoice.status === 'done' ? t.invoice.issued : null}
-            </span>
+            <span>{active ? t.invoice.action : null}</span>
           </div>
           {positions.length === 0 ? (
             <InlineBanner
@@ -140,8 +172,15 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
                 <PositionRow
                   key={position.id}
                   position={position}
-                  canClose={active}
+                  active={active}
+                  markingNew={setNew.isPending && setNew.variables?.positionId === position.id}
                   onClose={() => setClosingId(position.id)}
+                  onAllNew={() => {
+                    // Clears a refusal another row left above the table.
+                    setNew.reset()
+                    setNew.mutate({ positionId: position.id, newQuantity: position.quantity })
+                  }}
+                  onSplit={() => setSplittingId(position.id)}
                 />
               ))}
             </ul>
@@ -155,6 +194,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         invoiceId={invoice.id}
         position={active ? closing : null}
         onClose={() => setClosingId(null)}
+      />
+      <NewQuantityDialog
+        position={active ? splitting : null}
+        hasSupply={Boolean(linked.data)}
+        onClose={() => setSplittingId(null)}
       />
     </>
   )
@@ -189,42 +233,126 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 )
 
-/// One position. Its last cell is what can be done with it: «Закрити позицію»
-/// while packs are open, and once the last pack is closed — when that
-/// happened («Коли всі пачки закриті змінюється на час закриття позиції»).
+/// One position, as on Скрін 3.21:
+///
+///   Дія (left)   «Позиція з нового» — the whole quantity came from the
+///                linked supply; once every pack is closed, the time the
+///                position was closed takes its place
+///   Кількість    tap it to say how many of it are new: grey — off the
+///                shelf, green — from the new supply
+///   Пачки        a square per pack, amber → green as packs are closed
+///   Дія (right)  «Закрити позицію»; gone once every pack is closed
+///
+/// On a phone the cells stack, name first.
 function PositionRow({
   position,
-  canClose,
+  active,
+  markingNew,
   onClose,
+  onAllNew,
+  onSplit,
 }: {
   position: Position
-  canClose: boolean
+  active: boolean
+  markingNew: boolean
   onClose: () => void
+  onAllNew: () => void
+  onSplit: () => void
 }) {
   const closedAt = positionClosedAt(position)
+  const { fresh } = stockSplit(position)
+  const allNew = fresh === position.quantity
   return (
     <li
       className={`grid items-center gap-x-4 gap-y-3 border-t border-surface-3 px-5 py-4 first:border-t-0 sm:min-h-[72px] sm:py-2 sm:first:border-t ${COLUMNS}`}
     >
       <span className="font-medium text-text">{position.name}</span>
-      <span className="text-text tabular sm:text-right">
-        <span className="text-muted sm:hidden">{t.invoice.quantity}: </span>
-        {position.quantity}
-      </span>
+      <QuantityCell position={position} editable={active} onEdit={onSplit} />
       <PackSquares packs={position.packs} />
-      {closedAt ? (
-        <span className="flex gap-1.5 tabular sm:flex-col sm:items-end sm:gap-0">
-          <span className="text-caption text-muted">{t.invoice.issued}</span>
-          <span className="text-caption text-text sm:text-callout">{formatDateTime(closedAt)}</span>
-        </span>
-      ) : canClose ? (
+      <span className="flex sm:order-first">
+        {closedAt ? (
+          <span className="flex gap-1.5 tabular sm:flex-col sm:gap-0">
+            <span className="text-caption text-muted">{t.invoice.closedAt}</span>
+            <span className="text-caption text-text sm:text-callout">
+              {formatDateTime(closedAt)}
+            </span>
+          </span>
+        ) : active && allNew ? (
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-callout font-semibold text-success">
+            <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+            {t.invoice.allFromNew}
+          </span>
+        ) : active ? (
+          <Button className="w-full" busy={markingNew} onClick={onAllNew}>
+            {t.invoice.fromNew}
+          </Button>
+        ) : null}
+      </span>
+      {active && !closedAt ? (
         <Button className="w-full" onClick={onClose}>
           {t.invoice.closePosition}
         </Button>
       ) : (
-        <span />
+        <span className="hidden sm:block" />
       )}
     </li>
+  )
+}
+
+/// «Кількість»: one grey number while it all came off the shelf, one green
+/// once it all came from the new supply, a grey and a green one when split.
+/// While the invoice is being issued the cell is a button.
+function QuantityCell({
+  position,
+  editable,
+  onEdit,
+}: {
+  position: Position
+  editable: boolean
+  onEdit: () => void
+}) {
+  const { old, fresh } = stockSplit(position)
+  const label = t.invoice.quantityLabel(position.quantity, fresh)
+  const chip = 'inline-flex h-8 min-w-8 items-center justify-center rounded-[9px] px-2 tabular'
+  const chips = (
+    <span aria-hidden="true" className="flex items-center gap-1">
+      {old > 0 ? (
+        <span className={cn(chip, fresh > 0 ? 'bg-surface-3 text-text-2' : 'text-text')}>
+          {old}
+        </span>
+      ) : null}
+      {fresh > 0 ? (
+        <span
+          className={cn(
+            chip,
+            'font-semibold text-text',
+            'bg-[color-mix(in_srgb,var(--success)_18%,transparent)] shadow-[inset_0_0_0_1.5px_var(--success)]',
+          )}
+        >
+          {fresh}
+        </span>
+      ) : null}
+    </span>
+  )
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-muted sm:hidden">{t.invoice.quantity}:</span>
+      {editable ? (
+        <button
+          type="button"
+          aria-label={`${label}. ${t.invoice.changeQuantity}`}
+          title={t.invoice.changeQuantity}
+          onClick={onEdit}
+          className="-mx-1.5 inline-flex min-h-11 items-center rounded-[12px] px-1.5 transition-colors hover:tint-hover"
+        >
+          {chips}
+        </button>
+      ) : (
+        <span role="img" aria-label={label} className="inline-flex min-h-11 items-center">
+          {chips}
+        </span>
+      )}
+    </span>
   )
 }
 

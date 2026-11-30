@@ -15,7 +15,13 @@ const pack = (number: number, closedAt: string | null = null): Pack => ({
   closedVia: closedAt ? 'scan' : null,
 })
 
-const position = (name: string, packs: Pack[]): Position => ({ id: name, name, quantity: 1, packs })
+const position = (name: string, packs: Pack[]): Position => ({
+  id: name,
+  name,
+  quantity: 1,
+  newQuantity: 0,
+  packs,
+})
 
 const part = (
   number: number,

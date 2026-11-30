@@ -13,6 +13,7 @@ import { Modal } from '@/ui/overlays'
 import { Spinner } from '@/ui/spinner'
 import { downscalePhoto } from './photo'
 import { useScanner } from './use-scanner'
+import { ChoiceButton } from './choice-button'
 
 /// «Вікно вибору» — how a pack of the position gets closed:
 ///
@@ -82,33 +83,6 @@ function PackFlow({
     </Modal>
   )
 }
-
-const ChoiceButton = ({
-  primary = false,
-  icon,
-  onClick,
-  children,
-}: {
-  primary?: boolean
-  icon: React.ReactNode
-  onClick: () => void
-  children: React.ReactNode
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={cn(
-      'flex h-16 items-center gap-3.5 rounded-[14px] px-5 text-left text-body font-semibold transition-[filter] hover:brightness-[0.97] active:brightness-95',
-      '[&_svg]:size-6 [&_svg]:stroke-[1.75]',
-      primary
-        ? 'bg-accent text-ink'
-        : 'bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--surface-3)]',
-    )}
-  >
-    <span aria-hidden="true">{icon}</span>
-    {children}
-  </button>
-)
 
 /// The same code read again within this window is the camera still looking at
 /// the pack that was just closed, not a second pack.

@@ -1,13 +1,14 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { defineEventHandler } from 'h3'
-import { invoiceParts, invoices, packs } from '../../../../schema'
+import { invoiceParts, invoices, packs, positions } from '../../../../schema'
 import { db } from '../../../../utils/db'
 import { fail } from '../../../../utils/errors'
 import { loadInvoice } from '../../../../utils/invoices'
 import { idParam } from '../../../../utils/validation'
 
 /// «Скасувати видачу»: active → waiting, and the work done so far is undone —
-/// every pack is open again, every part unfinished. The goods go back on the
+/// every pack is open again, every part unfinished, nothing taken from the new
+/// supply. The goods go back on the
 /// shelf, so the next issue starts from zero.
 export default defineEventHandler(async (event) => {
   const id = idParam(event)
@@ -21,6 +22,12 @@ export default defineEventHandler(async (event) => {
     if (!row) return false
 
     await tx.update(invoiceParts).set({ finishedAt: null }).where(eq(invoiceParts.invoiceId, id))
+    await tx
+      .update(positions)
+      .set({ newQuantity: 0, supplyId: null })
+      .where(
+        sql`${positions.partId} in (select ip.id from invoice_parts ip where ip.invoice_id = ${id})`,
+      )
     await tx
       .update(packs)
       .set({ closedAt: null, closedBy: null, closedVia: null, photo: null })
